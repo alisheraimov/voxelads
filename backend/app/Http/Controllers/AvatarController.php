@@ -7,17 +7,26 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 class AvatarController extends Controller
 {
+    public function show(string $filename): StreamedResponse
+    {
+        $path = 'avatars/'.$filename;
+        abort_unless(Storage::exists($path), 404);
+
+        return Storage::response($path, null, ['X-Content-Type-Options' => 'nosniff']);
+    }
+
     public function store(Request $request): UserResource
     {
         $request->validate([
             'avatar' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=4096,max_height=4096'],
         ]);
 
-        $path = $request->file('avatar')->store('avatars', 'public');
+        $path = $request->file('avatar')->store('avatars');
         abort_if($path === false, 500, 'Unable to store your profile picture.');
 
         try {
@@ -29,12 +38,12 @@ class AvatarController extends Controller
                 return [$user, $previousPath];
             });
         } catch (Throwable $error) {
-            Storage::disk('public')->delete($path);
+            Storage::delete($path);
             throw $error;
         }
 
         if ($previousPath) {
-            Storage::disk('public')->delete($previousPath);
+            Storage::delete($previousPath);
         }
 
         return UserResource::make($user->load(['advertiserAccount', 'publisherAccount']));
@@ -51,7 +60,7 @@ class AvatarController extends Controller
         });
 
         if ($previousPath) {
-            Storage::disk('public')->delete($previousPath);
+            Storage::delete($previousPath);
         }
 
         return UserResource::make($user->load(['advertiserAccount', 'publisherAccount']));

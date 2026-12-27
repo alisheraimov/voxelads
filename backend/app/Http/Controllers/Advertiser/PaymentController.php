@@ -52,7 +52,7 @@ class PaymentController extends Controller
             throw ValidationException::withMessages(['bank_reference' => 'This bank reference has already been submitted.']);
         }
         $receipt = $request->file('receipt');
-        $path = $receipt->store('advertiser-receipts', 'local');
+        $path = $receipt->store('advertiser-receipts');
         abort_unless($path, 500, 'Unable to store the receipt.');
         try {
             $values = [
@@ -84,7 +84,7 @@ class PaymentController extends Controller
                 return $payment;
             }, 3);
         } catch (Throwable $exception) {
-            Storage::disk('local')->delete($path);
+            Storage::delete($path);
             if ($exception instanceof UniqueConstraintViolationException) {
                 throw ValidationException::withMessages(['bank_reference' => 'This bank reference has already been submitted.']);
             }

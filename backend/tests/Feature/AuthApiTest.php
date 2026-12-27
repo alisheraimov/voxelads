@@ -207,6 +207,7 @@ class AuthApiTest extends TestCase
 
     public function test_google_signin_does_not_replace_an_uploaded_picture(): void
     {
+        Storage::fake();
         $user = User::factory()->create(['email' => 'google@example.test']);
         $user->forceFill(['avatar_path' => 'avatars/custom.png'])->save();
         $this->mockGoogleUser();
@@ -214,7 +215,7 @@ class AuthApiTest extends TestCase
         $this->get('/api/auth/google/callback')->assertRedirect();
 
         $this->actingAs($user->fresh(), 'sanctum')->getJson('/api/auth/me')->assertOk()
-            ->assertJsonPath('data.avatar_url', Storage::disk('public')->url('avatars/custom.png'))
+            ->assertJsonPath('data.avatar_url', Storage::url('avatars/custom.png'))
             ->assertJsonPath('data.has_uploaded_avatar', true);
     }
 

@@ -66,14 +66,14 @@ class AdvertiserPaymentController extends Controller
     {
         $this->authorize($request);
         $payment = AdvertiserPayment::findOrFail($id);
-        abort_unless(Storage::disk('local')->exists($payment->receipt_path), 404);
+        abort_unless(Storage::exists($payment->receipt_path), 404);
         $extension = match ($payment->receipt_mime) {
             'application/pdf' => 'pdf',
             'image/png' => 'png',
             default => 'jpg',
         };
 
-        return Storage::disk('local')->download($payment->receipt_path, "payment-{$id}.{$extension}", [
+        return Storage::download($payment->receipt_path, "payment-{$id}.{$extension}", [
             'Content-Type' => $payment->receipt_mime,
             'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff',

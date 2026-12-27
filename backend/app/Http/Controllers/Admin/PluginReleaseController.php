@@ -39,7 +39,7 @@ class PluginReleaseController extends Controller
             throw ValidationException::withMessages(['file' => 'Upload a .jar plugin file.']);
         }
 
-        $path = $request->file('file')->store('plugin-releases', 'local');
+        $path = $request->file('file')->store('plugin-releases');
         DB::table('plugin_releases')->insert([
             'version' => $data['version'],
             'file_path' => $path,
@@ -70,9 +70,9 @@ class PluginReleaseController extends Controller
     {
         $this->authorizeView($request);
         $release = DB::table('plugin_releases')->find($id);
-        abort_unless($release && Storage::disk('local')->exists($release->file_path), 404);
+        abort_unless($release && Storage::exists($release->file_path), 404);
 
-        return Storage::disk('local')->download($release->file_path, 'voxelads-plugin-'.$release->version.'.jar');
+        return Storage::download($release->file_path, 'voxelads-plugin-'.$release->version.'.jar');
     }
 
     private function authorizeView(Request $request): void

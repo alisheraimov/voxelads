@@ -177,8 +177,10 @@ paths:
         Request sent before the plugin displays a chat ad. The plugin groups eligible online players
         by country/language and asks VoxelAds for one ad decision per audience bucket. VoxelAds only
         serves campaigns that match targeting and have enough advertiser balance plus remaining
-        campaign budget for the requested audience. Serving also atomically reserves publisher-wide
-        impression capacity and the maximum gross advertiser charge. UTC hourly/day limits are shared
+        campaign budget for the requested audience at selection time. Serving atomically reserves
+        publisher-wide impression capacity and the corresponding publisher allowance charge.
+        Advertiser funds are checked again when billing and are not reserved in the advertiser ledger.
+        UTC hourly/day limits are shared
         across servers. Today's billed charges plus outstanding reservations from every day must fit
         the financial limit. Repeated requests are not deduplicated; unused reservations expire after
         five minutes. Allowance exhaustion returns a no_fill decision, not HTTP 429. Plugin ingress is
@@ -891,7 +893,9 @@ components:
           description: Server platform or implementation, such as Paper, Spigot, or Folia.
           example: paper
         online_players:
-          type: integer
+          type:
+            - integer
+            - "null"
           description: Current number of online players on the server.
           minimum: 0
           example: 84
@@ -1113,6 +1117,7 @@ components:
           enum:
             - no_eligible_campaign
             - publisher_allowance_exhausted
+            - plugin_version_unsupported
           description: >-
             Normal exhaustion returns HTTP 200 with no_fill, not an abuse suspension or HTTP 429.
             no_eligible_campaign also covers delivery-disabled servers/publishers.
@@ -1202,7 +1207,7 @@ components:
             $ref: "#/components/schemas/ImpressionPlayer"
     ImpressionPlayer:
       type: object
-      description: Anonymous player identity for one player who saw the ad.
+      description: Pseudonymous player identifier for one player who saw the ad.
       required:
         - player_hash
       properties:

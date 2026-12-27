@@ -13,6 +13,13 @@ class AvatarApiTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config(['filesystems.default' => 'test-uploads']);
+    }
+
     private function image(int $width = 1): UploadedFile
     {
         $chunk = fn (string $type, string $data): string => pack('N', strlen($data)).$type.$data.pack('N', crc32($type.$data));
@@ -24,13 +31,25 @@ class AvatarApiTest extends TestCase
         return UploadedFile::fake()->createWithContent('profile.png', $png);
     }
 
+    public function test_uploaded_avatar_can_be_read_without_authentication(): void
+    {
+        Storage::fake();
+        $image = $this->image()->getContent();
+        Storage::put('avatars/profile.png', $image);
+
+        $this->get('/storage/avatars/profile.png')->assertOk()
+            ->assertHeader('Content-Type', 'image/png')
+            ->assertStreamedContent($image);
+        $this->get('/storage/avatars/missing.png')->assertNotFound();
+    }
+
     #[TestWith([null])]
     #[TestWith(['advertiser'])]
     #[TestWith(['publisher'])]
     #[TestWith(['admin'])]
     public function test_active_users_can_upload_only_their_own_profile_picture(?string $role): void
     {
-        Storage::fake('public');
+        Storage::fake();
         $user = User::factory()->unverified()->create(['role' => $role]);
         $other = User::factory()->create();
 
@@ -40,17 +59,17 @@ class AvatarApiTest extends TestCase
         ], ['Accept' => 'application/json'])->assertOk();
 
         $path = $user->fresh()->avatar_path;
-        Storage::disk('public')->assertExists($path);
-        $response->assertJsonPath('data.avatar_url', Storage::disk('public')->url($path))
+        Storage::assertExists($path);
+        $response->assertJsonPath('data.avatar_url', Storage::url($path))
             ->assertJsonPath('data.has_uploaded_avatar', true)->assertJsonMissingPath('data.avatar_path');
         $this->assertNull($other->fresh()->avatar_path);
         $this->app['auth']->forgetGuards();
-        $this->getJson('/api/auth/me')->assertOk()->assertJsonPath('data.avatar_url', Storage::disk('public')->url($path));
+        $this->getJson('/api/auth/me')->assertOk()->assertJsonPath('data.avatar_url', Storage::url($path));
     }
 
     public function test_replacing_and_removing_uploads_cleans_up_owned_files_and_restores_google_photo(): void
     {
-        Storage::fake('public');
+        Storage::fake();
         $user = User::factory()->create(['avatar_url' => 'https://example.test/google.jpg']);
         $this->actingAs($user, 'sanctum');
         $this->post('/api/auth/avatar', ['avatar' => $this->image()], ['Accept' => 'application/json'])->assertOk();
@@ -58,12 +77,12 @@ class AvatarApiTest extends TestCase
         $this->post('/api/auth/avatar', ['avatar' => $this->image()], ['Accept' => 'application/json'])->assertOk();
         $second = $user->fresh()->avatar_path;
         $this->assertNotSame($first, $second);
-        Storage::disk('public')->assertMissing($first);
-        Storage::disk('public')->assertExists($second);
+        Storage::assertMissing($first);
+        Storage::assertExists($second);
         $this->deleteJson('/api/auth/avatar')->assertOk()
             ->assertJsonPath('data.avatar_url', 'https://example.test/google.jpg')
             ->assertJsonPath('data.has_uploaded_avatar', false);
-        Storage::disk('public')->assertMissing($second);
+        Storage::assertMissing($second);
         $this->assertNull($user->fresh()->avatar_path);
         $this->deleteJson('/api/auth/avatar')->assertOk();
     }
@@ -74,8 +93,8 @@ class AvatarApiTest extends TestCase
     #[TestWith(['dimensions'])]
     public function test_invalid_uploads_leave_the_existing_picture_unchanged(string $kind): void
     {
-        Storage::fake('public');
-        Storage::disk('public')->put('avatars/current.png', 'existing');
+        Storage::fake();
+        Storage::put('avatars/current.png', 'existing');
         $user = User::factory()->create();
         $user->forceFill(['avatar_path' => 'avatars/current.png'])->save();
         $file = match ($kind) {
@@ -87,7 +106,7 @@ class AvatarApiTest extends TestCase
         $this->actingAs($user, 'sanctum')->post('/api/auth/avatar', ['avatar' => $file], ['Accept' => 'application/json'])
             ->assertUnprocessable()->assertJsonValidationErrors('avatar');
         $this->assertSame('avatars/current.png', $user->fresh()->avatar_path);
-        $this->assertSame(['avatars/current.png'], Storage::disk('public')->allFiles('avatars'));
+        $this->assertSame(['avatars/current.png'], Storage::allFiles('avatars'));
     }
 
     #[TestWith(['POST'])]
