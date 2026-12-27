@@ -18,6 +18,7 @@ class AvatarApiTest extends TestCase
         parent::setUp();
 
         config(['filesystems.default' => 'test-uploads']);
+        $this->freezeSecond();
     }
 
     private function image(int $width = 1): UploadedFile
@@ -29,18 +30,6 @@ class AvatarApiTest extends TestCase
             .$chunk('IEND', '');
 
         return UploadedFile::fake()->createWithContent('profile.png', $png);
-    }
-
-    public function test_uploaded_avatar_can_be_read_without_authentication(): void
-    {
-        Storage::fake();
-        $image = $this->image()->getContent();
-        Storage::put('avatars/profile.png', $image);
-
-        $this->get('/storage/avatars/profile.png')->assertOk()
-            ->assertHeader('Content-Type', 'image/png')
-            ->assertStreamedContent($image);
-        $this->get('/storage/avatars/missing.png')->assertNotFound();
     }
 
     #[TestWith([null])]
@@ -60,11 +49,11 @@ class AvatarApiTest extends TestCase
 
         $path = $user->fresh()->avatar_path;
         Storage::assertExists($path);
-        $response->assertJsonPath('data.avatar_url', Storage::url($path))
+        $response->assertJsonPath('data.avatar_url', Storage::temporaryUrl($path, now()->addMinutes(30)))
             ->assertJsonPath('data.has_uploaded_avatar', true)->assertJsonMissingPath('data.avatar_path');
         $this->assertNull($other->fresh()->avatar_path);
         $this->app['auth']->forgetGuards();
-        $this->getJson('/api/auth/me')->assertOk()->assertJsonPath('data.avatar_url', Storage::url($path));
+        $this->getJson('/api/auth/me')->assertOk()->assertJsonPath('data.avatar_url', Storage::temporaryUrl($path, now()->addMinutes(30)));
     }
 
     public function test_replacing_and_removing_uploads_cleans_up_owned_files_and_restores_google_photo(): void

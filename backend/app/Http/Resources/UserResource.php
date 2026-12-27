@@ -22,7 +22,7 @@ class UserResource extends JsonResource
             'role' => $this->role,
             'admin_role' => $this->role === 'admin' ? $this->roles->pluck('name')->first() : null,
             'status' => $this->status,
-            'avatar_url' => $this->avatar_path ? Storage::url($this->avatar_path) : $this->avatar_url,
+            'avatar_url' => $this->avatar_path ? Storage::temporaryUrl($this->avatar_path, now()->addMinutes(30)) : $this->avatar_url,
             'has_uploaded_avatar' => $this->avatar_path !== null,
             'email_verified_at' => $this->email_verified_at,
             'google_connected' => $this->google_id !== null,

@@ -7,19 +7,10 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 class AvatarController extends Controller
 {
-    public function show(string $filename): StreamedResponse
-    {
-        $path = 'avatars/'.$filename;
-        abort_unless(Storage::exists($path), 404);
-
-        return Storage::response($path, null, ['X-Content-Type-Options' => 'nosniff']);
-    }
-
     public function store(Request $request): UserResource
     {
         $request->validate([
