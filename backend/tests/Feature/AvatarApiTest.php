@@ -48,8 +48,13 @@ class AvatarApiTest extends TestCase
         ], ['Accept' => 'application/json'])->assertOk();
 
         $path = $user->fresh()->avatar_path;
+        $smallPath = str_replace('/256.webp', '/64.webp', $path);
         Storage::assertExists($path);
+        Storage::assertExists($smallPath);
+        $this->assertSame([256, 256], array_slice(getimagesizefromstring(Storage::get($path)), 0, 2));
+        $this->assertSame([64, 64], array_slice(getimagesizefromstring(Storage::get($smallPath)), 0, 2));
         $response->assertJsonPath('data.avatar_url', Storage::temporaryUrl($path, now()->addMinutes(30)))
+            ->assertJsonPath('data.avatar_url_small', Storage::temporaryUrl($smallPath, now()->addMinutes(30)))
             ->assertJsonPath('data.has_uploaded_avatar', true)->assertJsonMissingPath('data.avatar_path');
         $this->assertNull($other->fresh()->avatar_path);
         $this->app['auth']->forgetGuards();
@@ -65,13 +70,18 @@ class AvatarApiTest extends TestCase
         $first = $user->fresh()->avatar_path;
         $this->post('/api/auth/avatar', ['avatar' => $this->image()], ['Accept' => 'application/json'])->assertOk();
         $second = $user->fresh()->avatar_path;
+        $firstSmall = str_replace('/256.webp', '/64.webp', $first);
+        $secondSmall = str_replace('/256.webp', '/64.webp', $second);
         $this->assertNotSame($first, $second);
         Storage::assertMissing($first);
+        Storage::assertMissing($firstSmall);
         Storage::assertExists($second);
+        Storage::assertExists($secondSmall);
         $this->deleteJson('/api/auth/avatar')->assertOk()
             ->assertJsonPath('data.avatar_url', 'https://example.test/google.jpg')
             ->assertJsonPath('data.has_uploaded_avatar', false);
         Storage::assertMissing($second);
+        Storage::assertMissing($secondSmall);
         $this->assertNull($user->fresh()->avatar_path);
         $this->deleteJson('/api/auth/avatar')->assertOk();
     }

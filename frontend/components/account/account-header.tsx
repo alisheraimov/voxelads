@@ -70,7 +70,7 @@ export function AccountHeader({
               >
                 {user.avatar_url ? (
                   <Image
-                    src={user.avatar_url}
+                    src={user.avatar_url_small || user.avatar_url}
                     alt=""
                     width={32}
                     height={32}

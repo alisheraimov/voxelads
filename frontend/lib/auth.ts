@@ -17,6 +17,7 @@ export type User = {
   role: UserRole | null;
   status: AccountStatus;
   avatar_url: string | null;
+  avatar_url_small: string | null;
   has_uploaded_avatar: boolean;
   email_verified_at: string | null;
   google_connected: boolean;

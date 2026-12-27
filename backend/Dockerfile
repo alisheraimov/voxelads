@@ -5,15 +5,22 @@ WORKDIR /var/www/html
 RUN apk add --no-cache \
         bash \
         git \
+        libjpeg-turbo \
+        libpng \
         libpq-dev \
+        libwebp \
         unzip \
         $PHPIZE_DEPS \
+    && apk add --no-cache --virtual .gd-build-deps libjpeg-turbo-dev libpng-dev libwebp-dev \
+    && docker-php-ext-configure gd --with-jpeg --with-webp \
     && docker-php-ext-install \
         bcmath \
+        gd \
         pcntl \
         pdo_pgsql \
     && pecl install redis \
     && docker-php-ext-enable redis \
+    && apk del .gd-build-deps \
     && apk del $PHPIZE_DEPS
 
 COPY --from=composer:latest /usr/bin/composer /usr/bin/composer

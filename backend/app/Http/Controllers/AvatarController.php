@@ -4,21 +4,22 @@ namespace App\Http\Controllers;
 
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use App\Services\AvatarStorageService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Throwable;
 
 class AvatarController extends Controller
 {
+    public function __construct(private readonly AvatarStorageService $avatars) {}
+
     public function store(Request $request): UserResource
     {
         $request->validate([
             'avatar' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=4096,max_height=4096'],
         ]);
 
-        $path = $request->file('avatar')->store('avatars');
-        abort_if($path === false, 500, 'Unable to store your profile picture.');
+        $path = $this->avatars->store($request->file('avatar'));
 
         try {
             [$user, $previousPath] = DB::transaction(function () use ($request, $path): array {
@@ -29,12 +30,12 @@ class AvatarController extends Controller
                 return [$user, $previousPath];
             });
         } catch (Throwable $error) {
-            Storage::delete($path);
+            $this->avatars->delete($path);
             throw $error;
         }
 
         if ($previousPath) {
-            Storage::delete($previousPath);
+            $this->avatars->delete($previousPath);
         }
 
         return UserResource::make($user->load(['advertiserAccount', 'publisherAccount']));
@@ -51,7 +52,7 @@ class AvatarController extends Controller
         });
 
         if ($previousPath) {
-            Storage::delete($previousPath);
+            $this->avatars->delete($previousPath);
         }
 
         return UserResource::make($user->load(['advertiserAccount', 'publisherAccount']));

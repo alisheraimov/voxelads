@@ -217,6 +217,7 @@ class AuthApiTest extends TestCase
 
         $this->actingAs($user->fresh(), 'sanctum')->getJson('/api/auth/me')->assertOk()
             ->assertJsonPath('data.avatar_url', Storage::temporaryUrl('avatars/custom.png', now()->addMinutes(30)))
+            ->assertJsonPath('data.avatar_url_small', Storage::temporaryUrl('avatars/custom.png', now()->addMinutes(30)))
             ->assertJsonPath('data.has_uploaded_avatar', true);
     }
 
